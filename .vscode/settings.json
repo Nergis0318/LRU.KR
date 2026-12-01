@@ -1,8 +1,0 @@
-{
-    "python.analysis.autoImportCompletions": true,
-    "cSpell.words": [
-        "jsonget",
-        "sqla"
-    ],
-    "python.analysis.typeCheckingMode": "off"
-}
