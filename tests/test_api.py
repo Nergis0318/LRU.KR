@@ -24,9 +24,7 @@ async def test_root_endpoint(client):
 @pytest.mark.asyncio
 async def test_shorten_link(client):
     """Test URL shortening"""
-    response = await client.post(
-        "/api/shorten", json={"url": "https://example.com"}
-    )
+    response = await client.post("/api/shorten", json={"url": "https://example.com"})
     assert response.status_code == 200
     data = response.json()
     assert "short_link" in data
@@ -59,9 +57,7 @@ async def test_shorten_emoji_link(client):
 async def test_redirect(client):
     """Test redirect functionality"""
     # First create a short link
-    response = await client.post(
-        "/api/shorten", json={"url": "https://example.com"}
-    )
+    response = await client.post("/api/shorten", json={"url": "https://example.com"})
     data = response.json()
     short_key = data["short_link"].split("/")[-1]
 
@@ -75,9 +71,7 @@ async def test_redirect(client):
 async def test_redirect_cache(client):
     """Test that redirect uses cache on second request"""
     # Create a short link
-    response = await client.post(
-        "/api/shorten", json={"url": "https://example.com"}
-    )
+    response = await client.post("/api/shorten", json={"url": "https://example.com"})
     data = response.json()
     short_key = data["short_link"].split("/")[-1]
 

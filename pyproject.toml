@@ -15,6 +15,7 @@ dependencies = [
     "prometheus-client>=0.20.0",
     "prometheus-fastapi-instrumentator>=7.0.0",
     "pydantic>=2.11.2",
+    "pytest>=9.2.0",
     "python-dotenv>=1.1.0",
     "qrcode>=8.1",
     "valkey[libvalkey]>=6.1.1",

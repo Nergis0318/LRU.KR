@@ -21,9 +21,7 @@ async def client():
 async def test_redirect_latency(client):
     """Measure redirect latency"""
     # Create a short link first
-    response = await client.post(
-        "/api/shorten", json={"url": "https://example.com"}
-    )
+    response = await client.post("/api/shorten", json={"url": "https://example.com"})
     short_key = response.json()["short_link"].split("/")[-1]
 
     # Warm up cache
