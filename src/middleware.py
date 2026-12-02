@@ -9,15 +9,15 @@ from .metrics import request_count, request_duration
 
 class MetricsMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: Callable):
-        start_time = time.time()
+        start_time = time.perf_counter()
 
         response: Response = await call_next(request)
 
-        duration = time.time() - start_time
+        duration = time.perf_counter() - start_time
 
-        # Record metrics
+        route = request.scope.get("route")
+        endpoint = getattr(route, "path", None) or "unmatched"
         method = request.method
-        endpoint = request.url.path
         status = response.status_code
 
         request_count.labels(method=method, endpoint=endpoint, status=status).inc()

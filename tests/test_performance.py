@@ -3,21 +3,24 @@ import time
 from statistics import mean, median, stdev
 
 import pytest
-from httpx import AsyncClient, ASGITransport
+from httpx import ASGITransport, AsyncClient
 
 from main import app
 
 
 @pytest.fixture
-async def client():
-    """Create async test client"""
+async def client(monkeypatch):
+    """Create async test client with rate limiting disabled for throughput tests"""
+    from src.variable import Config
+
+    monkeypatch.setattr(Config, "RATE_LIMIT_PER_MINUTE", 0)
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
     ) as ac:
         yield ac
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_redirect_latency(client):
     """Measure redirect latency"""
     # Create a short link first
@@ -34,7 +37,7 @@ async def test_redirect_latency(client):
         await client.get(f"/{short_key}", follow_redirects=False)
         latencies.append((time.time() - start) * 1000)  # Convert to ms
 
-    print(f"\nRedirect Latency (cached):")
+    print("\nRedirect Latency (cached):")
     print(f"  Mean: {mean(latencies):.2f}ms")
     print(f"  Median: {median(latencies):.2f}ms")
     print(f"  Std Dev: {stdev(latencies):.2f}ms")
@@ -44,7 +47,7 @@ async def test_redirect_latency(client):
     print(f"  P99: {sorted(latencies)[98]:.2f}ms")
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_shorten_throughput(client):
     """Measure URL shortening throughput"""
     num_requests = 50
@@ -59,13 +62,13 @@ async def test_shorten_throughput(client):
     duration = time.time() - start
     throughput = num_requests / duration
 
-    print(f"\nURL Shortening Throughput:")
+    print("\nURL Shortening Throughput:")
     print(f"  Requests: {num_requests}")
     print(f"  Duration: {duration:.2f}s")
     print(f"  Throughput: {throughput:.2f} req/s")
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_key_generation_performance(client):
     """Measure key generation performance"""
     num_requests = 100
@@ -76,14 +79,14 @@ async def test_key_generation_performance(client):
         await client.post("/api/shorten", json={"url": f"https://example.com/{i}"})
         latencies.append((time.time() - start) * 1000)
 
-    print(f"\nKey Generation Performance:")
+    print("\nKey Generation Performance:")
     print(f"  Mean: {mean(latencies):.2f}ms")
     print(f"  Median: {median(latencies):.2f}ms")
     print(f"  P95: {sorted(latencies)[94]:.2f}ms")
     print(f"  P99: {sorted(latencies)[98]:.2f}ms")
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_cache_hit_rate(client):
     """Measure cache hit rate"""
     # Create multiple short links
@@ -115,7 +118,7 @@ async def test_cache_hit_rate(client):
     total = cache_hits + cache_misses
     hit_rate = (cache_hits / total * 100) if total > 0 else 0
 
-    print(f"\nCache Performance:")
+    print("\nCache Performance:")
     print(f"  Cache Hits: {int(cache_hits)}")
     print(f"  Cache Misses: {int(cache_misses)}")
     print(f"  Hit Rate: {hit_rate:.2f}%")

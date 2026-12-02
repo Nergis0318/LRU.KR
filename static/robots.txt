@@ -1,2 +1,3 @@
 User-agent: *
 Allow: /
+Sitemap: https://lru.kr/sitemap.xml

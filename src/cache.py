@@ -23,6 +23,7 @@ class AsyncLRUCache:
         """Set value in cache, evicting oldest if at capacity"""
         async with self._lock:
             if key in self._cache:
+                self._cache[key] = value
                 self._cache.move_to_end(key)
             else:
                 if len(self._cache) >= self._maxsize:

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="ko">
     <head>
         <meta charset="utf-8" />
         <title>404 Not Found</title>
@@ -13,7 +13,6 @@
             name="keywords"
         />
         <meta content="A85LABS" name="author" />
-        <meta content="width=device-width, initial-scale=1.0" name="viewport" />
 
         <!-- Open Graph Meta Tags -->
         <meta property="og:type" content="website" />
@@ -25,12 +24,12 @@
             property="og:description"
             content="링크를 더 짧고, 더 간결하게. LRU.KR - 무료 URL 단축 서비스"
         />
-        <meta property="og:url" content="https://lru.kr" />
+        <meta property="og:url" content="https://lru.kr/" />
         <meta property="og:site_name" content="LRU.KR" />
         <meta property="og:locale" content="ko_KR" />
 
         <!-- Twitter Card Meta Tags -->
-        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:card" content="summary" />
         <meta
             name="twitter:title"
             content="링크를 더 짧고, 더 간결하게. LRU.KR"
@@ -39,13 +38,16 @@
             name="twitter:description"
             content="링크를 더 짧고, 더 간결하게. LRU.KR - 무료 URL 단축 서비스"
         />
-        <style>
-            @font-face {
-                font-family: "Pretendard Variable";
-                src: url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css");
-                font-display: auto;
-            }
 
+        <!-- Pretendard Font -->
+        <link
+            rel="stylesheet"
+            href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+            integrity="sha384-GIdEBaqGN9mNkDkMkzMHW8EKUqtpPIe/sLj1X7DIrnc9uPtLROJgmuDlh+3rBw0j"
+            crossorigin="anonymous"
+        />
+
+        <style>
             body {
                 font-family:
                     "Pretendard Variable",
@@ -104,9 +106,11 @@
     </head>
 
     <body>
-        <div class="emoji">😥</div>
-        <h1>404 Not Found</h1>
-        <h2>Oops! Nothing here...</h2>
-        <a href="/">Go to Homepage</a>
+        <main>
+            <div class="emoji" aria-hidden="true">😥</div>
+            <h1>404 Not Found</h1>
+            <h2>Oops! Nothing here...</h2>
+            <a href="/">Go to Homepage</a>
+        </main>
     </body>
 </html>
