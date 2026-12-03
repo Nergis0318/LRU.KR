@@ -3,6 +3,7 @@ import base64
 import hmac
 import ipaddress
 import time
+from contextlib import asynccontextmanager
 from typing import AsyncGenerator, Callable, Optional
 
 import qrcode.exceptions
@@ -13,7 +14,9 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.security import APIKeyHeader
 from fastapi.staticfiles import StaticFiles
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.responses import FileResponse
+from starlette.routing import Route
 from starlette.types import Scope
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from valkey.commands.json.path import Path
@@ -32,6 +35,7 @@ from src import (
     generate_qr_code_image,
     get_redis,
 )
+from src.mcp_server import mcp
 from src.variable import templates
 
 APP_VERSION = "2.0.1"
@@ -55,11 +59,20 @@ SITEMAP_XML = (
     "</urlset>\n"
 )
 
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Mounted apps don't run their own lifespan, so start the MCP session manager here.
+    async with mcp.session_manager.run():
+        yield
+
+
 app = FastAPI(
     title="LRU.KR",
     summary="Made By Dev_Nergis(Backend, Frontend), ny64(Frontend)",
     description="LRU.KR is a URL shortening service.",
     version=APP_VERSION,
+    lifespan=lifespan,
 )
 
 url_cache = AsyncLRUCache(maxsize=10000)
@@ -74,6 +87,17 @@ class CachedStaticFiles(StaticFiles):
 
 
 app.mount("/static", CachedStaticFiles(directory="static"), name="static")
+# Must be registered before /{short_key} so "mcp" isn't treated as a short key.
+# Mount() only matches "/mcp/", so route "/mcp" directly. This call also creates
+# mcp.session_manager, which the lifespan above starts.
+mcp.streamable_http_app(
+    stateless_http=True,  # 4 hypercorn workers: no in-process session affinity
+    transport_security=TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=Config.MCP_ALLOWED_HOSTS,
+    ),
+)
+app.router.routes.append(Route("/mcp", endpoint=mcp.session_manager.asgi_app))
 
 # Middleware runs in reverse registration order; ProxyHeadersMiddleware must be outermost.
 # noinspection PyTypeChecker

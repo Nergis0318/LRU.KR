@@ -29,6 +29,10 @@ class Config:
         "127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7",
     )
     RATE_LIMIT_PER_MINUTE = int(os.environ.get("RATE_LIMIT_PER_MINUTE", "60"))
+    MCP_ALLOWED_HOSTS = _split_csv(
+        os.environ.get("MCP_ALLOWED_HOSTS"),
+        "lru.kr,localhost:*,127.0.0.1:*,[::1]:*,test",
+    )
     FORCE_HTTPS = os.environ.get("FORCE_HTTPS", "").lower() in ("1", "true", "yes")
 
 

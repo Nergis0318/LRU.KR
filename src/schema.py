@@ -13,6 +13,7 @@ RESERVED_KEYS = frozenset(
         "redoc",
         "openapi.json",
         "metrics",
+        "mcp",
         "robots.txt",
         "favicon.ico",
         "sitemap.xml",
