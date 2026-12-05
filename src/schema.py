@@ -1,6 +1,6 @@
 import ipaddress
 import re
-from typing import Union
+from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, field_validator
@@ -32,7 +32,11 @@ def validate_http_url(raw: str) -> str:
         raise ValueError("URL must not contain whitespace or control characters")
 
     parsed = urlsplit(raw)
-    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc or not parsed.hostname:
+    if (
+        parsed.scheme.lower() not in ("http", "https")
+        or not parsed.netloc
+        or not parsed.hostname
+    ):
         raise ValueError("Only valid http and https URLs are allowed")
     if parsed.username is not None or parsed.password is not None:
         raise ValueError("Userinfo is not allowed in URL")
@@ -71,6 +75,11 @@ class Link(BaseModel):
         return validate_http_url(value)
 
 
+class WebLink(Link):
+    turnstile_token: str | None = Field(default=None, alias="cf-turnstile-response")
+    shorten_type: Literal["default", "emoji", "number"] = "default"
+
+
 class CustomLink(Link):
     custom_key: str
 
@@ -90,11 +99,11 @@ class CustomLink(Link):
 
 class LinkQRCODE(BaseModel):
     data: str
-    version: Union[int, None] = Field(default=1, ge=1, le=40)
-    error_correction: Union[int, None] = Field(default=0, ge=0, le=3)
-    box_size: Union[int, None] = Field(default=10, ge=1, le=50)
-    border: Union[int, None] = Field(default=4, ge=0, le=10)
-    mask_pattern: Union[int, None] = Field(default=0, ge=0, le=7)
+    version: int | None = Field(default=1, ge=1, le=40)
+    error_correction: int | None = Field(default=0, ge=0, le=3)
+    box_size: int | None = Field(default=10, ge=1, le=50)
+    border: int | None = Field(default=4, ge=0, le=10)
+    mask_pattern: int | None = Field(default=0, ge=0, le=7)
 
     @field_validator("data")
     @classmethod

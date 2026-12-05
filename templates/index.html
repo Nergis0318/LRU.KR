@@ -79,6 +79,11 @@
             crossorigin="anonymous"
             defer
         ></script>
+        <script
+            src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+            async
+            defer
+        ></script>
         <script src="/static/app.js" defer></script>
     </head>
 
@@ -264,6 +269,13 @@
                             <span>숫자로 단축하기 🔢</span>
                         </label>
                     </div>
+
+                    <div
+                        class="cf-turnstile"
+                        data-sitekey="0x4AAAAAAGhHnbxAwJy6PhMy"
+                        data-action="shorten"
+                        data-theme="dark"
+                    ></div>
 
                     <button
                         type="submit"

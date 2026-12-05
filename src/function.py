@@ -1,7 +1,7 @@
 import io
 import random
 import string
-from typing import AsyncGenerator, Optional, Sequence
+from collections.abc import AsyncGenerator, Sequence
 
 import qrcode
 import valkey.asyncio as valkey
@@ -34,7 +34,7 @@ def HTTP_404(request: Request):
 
 async def _generate_unique_key(
     alphabet: Sequence[str], length: int, max_attempts: int
-) -> AsyncGenerator[str, None]:
+) -> AsyncGenerator[str]:
     db = await get_redis()
     current_length = length
 
@@ -63,9 +63,7 @@ async def _generate_unique_key(
         current_length += 1
 
 
-async def generate_key(
-    length: int = 4, max_attempts: int = 5
-) -> AsyncGenerator[str, None]:
+async def generate_key(length: int = 4, max_attempts: int = 5) -> AsyncGenerator[str]:
     async for key in _generate_unique_key(ascii_digits, length, max_attempts):
         yield key
         return
@@ -73,7 +71,7 @@ async def generate_key(
 
 async def generate_number_key(
     length: int = 6, max_attempts: int = 5
-) -> AsyncGenerator[str, None]:
+) -> AsyncGenerator[str]:
     async for key in _generate_unique_key(digits, length, max_attempts):
         yield key
         return
@@ -81,7 +79,7 @@ async def generate_number_key(
 
 async def generate_emoji_key(
     length: int = 1, max_attempts: int = 5
-) -> AsyncGenerator[str, None]:
+) -> AsyncGenerator[str]:
     async for key in _generate_unique_key(emoji_list, length, max_attempts):
         yield key
         return
@@ -90,11 +88,11 @@ async def generate_emoji_key(
 # noinspection PyTypeChecker
 def generate_qr_code_image(
     data: str,
-    version: Optional[int] = 1,
-    error_correction: Optional[int] = 0,
-    box_size: Optional[int] = 10,
-    border: Optional[int] = 4,
-    mask_pattern: Optional[int] = 0,
+    version: int | None = 1,
+    error_correction: int | None = 0,
+    box_size: int | None = 10,
+    border: int | None = 4,
+    mask_pattern: int | None = 0,
 ):
     img = qrcode.make(
         data,

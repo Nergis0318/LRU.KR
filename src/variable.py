@@ -1,6 +1,5 @@
 import os
 import socket
-from typing import Optional
 
 import emoji
 import valkey.asyncio as valkey
@@ -14,7 +13,7 @@ templates = Jinja2Templates(directory="templates")
 emoji_list = tuple(e for e in emoji.EMOJI_DATA if len(e) == 1)
 
 
-def _split_csv(value: Optional[str], default: str) -> list[str]:
+def _split_csv(value: str | None, default: str) -> list[str]:
     raw = value if value is not None else default
     return [item.strip() for item in raw.split(",") if item.strip()]
 
@@ -34,9 +33,11 @@ class Config:
         "lru.kr,localhost:*,127.0.0.1:*,[::1]:*,test",
     )
     FORCE_HTTPS = os.environ.get("FORCE_HTTPS", "").lower() in ("1", "true", "yes")
+    TURNSTILE_SECRET = os.environ.get("TURNSTILE_SECRET")
+    TURNSTILE_HOSTNAMES = _split_csv(os.environ.get("TURNSTILE_HOSTNAMES"), "")
 
 
-db_pool: Optional[valkey.ConnectionPool] = None
+db_pool: valkey.ConnectionPool | None = None
 
 
 def get_db_pool() -> valkey.ConnectionPool:

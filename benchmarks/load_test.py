@@ -5,8 +5,9 @@ Usage:
     locust -f benchmarks/load_test.py --host=http://localhost:2001
 """
 
-from locust import HttpUser, task, between
 import random
+
+from locust import HttpUser, between, task
 
 
 class LRUKRUser(HttpUser):

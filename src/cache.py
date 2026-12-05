@@ -1,6 +1,5 @@
 import asyncio
 from collections import OrderedDict
-from typing import Optional
 
 
 class AsyncLRUCache:
@@ -11,7 +10,7 @@ class AsyncLRUCache:
         self._maxsize = maxsize
         self._lock = asyncio.Lock()
 
-    async def get(self, key: str) -> Optional[str]:
+    async def get(self, key: str) -> str | None:
         """Get value from cache, moving it to end (most recently used)"""
         async with self._lock:
             if key in self._cache:

@@ -482,3 +482,86 @@ async def test_cache_set_updates_existing_key():
     await cache.set("k", "https://first.example")
     await cache.set("k", "https://second.example")
     assert await cache.get("k") == "https://second.example"
+
+
+@pytest.mark.anyio
+async def test_web_shorten_is_fail_closed_and_honors_type(client, monkeypatch):
+    """Web endpoint rejects without a verified token and picks the requested key type"""
+    import main
+    from src.variable import Config
+
+    monkeypatch.setattr(Config, "TURNSTILE_SECRET", None)
+    r_missing_secret = await client.post(
+        "/api/shorten/web",
+        json={"url": "https://example.com", "cf-turnstile-response": "token"},
+    )
+    assert r_missing_secret.status_code == 403
+
+    async def _verified(token, remoteip, action):
+        return True
+
+    monkeypatch.setattr(main, "verify_turnstile", _verified)
+    r_ok = await client.post(
+        "/api/shorten/web",
+        json={
+            "url": "https://example.com",
+            "cf-turnstile-response": "token",
+            "shorten_type": "number",
+        },
+    )
+    assert r_ok.status_code == 200
+    assert r_ok.json()["short_link"].split("/")[-1].isdigit()
+
+    async def _rejected(token, remoteip, action):
+        return False
+
+    monkeypatch.setattr(main, "verify_turnstile", _rejected)
+    r_bad = await client.post(
+        "/api/shorten/web",
+        json={"url": "https://example.com", "cf-turnstile-response": "token"},
+    )
+    assert r_bad.status_code == 403
+
+
+@pytest.mark.anyio
+async def test_verify_turnstile_checks_action_and_hostname(monkeypatch):
+    """siteverify result must match success, action, and an allowed hostname"""
+    from src import turnstile
+    from src.variable import Config
+
+    monkeypatch.setattr(Config, "TURNSTILE_SECRET", "secret")
+    monkeypatch.setattr(Config, "TURNSTILE_HOSTNAMES", ["lru.kr"])
+    payload = {"success": True, "action": "shorten", "hostname": "lru.kr"}
+
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return payload
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, *args, **kwargs):
+            return FakeResponse()
+
+    monkeypatch.setattr(turnstile.httpx, "AsyncClient", FakeClient)
+
+    assert await turnstile.verify_turnstile("token", "203.0.113.10", "shorten")
+    assert not await turnstile.verify_turnstile("token", None, "login")
+
+    payload["hostname"] = "evil.example"
+    assert not await turnstile.verify_turnstile("token", None, "shorten")
+
+    payload.update(hostname="lru.kr", success=False)
+    assert not await turnstile.verify_turnstile("token", None, "shorten")
+
+    assert not await turnstile.verify_turnstile("", None, "shorten")
+    assert not await turnstile.verify_turnstile("x" * 2049, None, "shorten")

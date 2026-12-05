@@ -8,5 +8,6 @@ from .function import (  # noqa: F401
     get_redis,
 )
 from .middleware import MetricsMiddleware  # noqa: F401
-from .schema import CustomLink, Link, LinkQRCODE  # noqa: F401
+from .schema import CustomLink, Link, LinkQRCODE, WebLink  # noqa: F401
+from .turnstile import verify_turnstile  # noqa: F401
 from .variable import Config, db_pool, templates  # noqa: F401

@@ -3,8 +3,8 @@ import base64
 import hmac
 import ipaddress
 import time
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator, Callable, Optional
 
 import qrcode.exceptions
 import valkey.exceptions
@@ -29,11 +29,13 @@ from src import (
     Link,
     LinkQRCODE,
     MetricsMiddleware,
+    WebLink,
     generate_emoji_key,
     generate_key,
     generate_number_key,
     generate_qr_code_image,
     get_redis,
+    verify_turnstile,
 )
 from src.mcp_server import mcp
 from src.variable import templates
@@ -41,11 +43,12 @@ from src.variable import templates
 APP_VERSION = "2.0.1"
 HTML_CSP = (
     "default-src 'self'; "
-    "script-src 'self' https://cdnjs.cloudflare.com; "
+    "script-src 'self' https://cdnjs.cloudflare.com https://challenges.cloudflare.com; "
     "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
     "font-src 'self' https://cdn.jsdelivr.net; "
     "img-src 'self' data:; "
     "connect-src 'self'; "
+    "frame-src https://challenges.cloudflare.com; "
     "frame-ancestors 'none'; "
     "base-uri 'self'; "
     "form-action 'self'"
@@ -152,7 +155,7 @@ _INTERNAL_NETWORKS = [
 ]
 
 
-def _is_internal_client(host: Optional[str]) -> bool:
+def _is_internal_client(host: str | None) -> bool:
     if not host:
         return False
     if host == "testclient":
@@ -170,7 +173,7 @@ def _is_internal_client(host: Optional[str]) -> bool:
     )
 
 
-def _extract_auth_token(request: Request) -> Optional[str]:
+def _extract_auth_token(request: Request) -> str | None:
     api_key = request.headers.get("x-api-key")
     if api_key:
         return api_key
@@ -224,7 +227,7 @@ async def rate_limit(request: Request, response: Response):
 
 
 async def create_short_link(
-    key_generator: Callable[[], AsyncGenerator[str, None]], url: str, base_url: str
+    key_generator: Callable[[], AsyncGenerator[str]], url: str, base_url: str
 ):
     key = await anext(key_generator())
     url_hash = base64.b85encode(url.encode()).hex()
@@ -318,6 +321,20 @@ async def shorten_emoji_link(request: Request, body: Link):
     return await create_short_link(generate_emoji_key, body.url, get_base_url(request))
 
 
+@app.post("/api/shorten/web", tags=["Shorten"], dependencies=[Depends(rate_limit)])
+async def shorten_web_link(request: Request, body: WebLink):
+    client_host = request.client.host if request.client else None
+    if not await verify_turnstile(body.turnstile_token, client_host, "shorten"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+
+    key_generator = {
+        "default": generate_key,
+        "emoji": generate_emoji_key,
+        "number": generate_number_key,
+    }[body.shorten_type]
+    return await create_short_link(key_generator, body.url, get_base_url(request))
+
+
 # noinspection PyUnusedLocal
 @app.post(
     "/api/shorten/custom",
@@ -342,7 +359,7 @@ async def shorten_custom_link(
 
 @app.post("/api/shorten/qr", tags=["Shorten"], dependencies=[Depends(rate_limit)])
 async def generate_qr_code(
-    request: Request, body: LinkQRCODE, file: Optional[bool] = None
+    request: Request, body: LinkQRCODE, file: bool | None = None
 ):
     from src.metrics import cache_hits, cache_misses, qr_generation_duration
 

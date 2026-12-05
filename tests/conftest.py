@@ -22,7 +22,7 @@ class FakeJSON:
 
 
 class FakePipeline:
-    def __init__(self, db: "FakeValkey"):
+    def __init__(self, db: FakeValkey):
         self._db = db
         self._ops: list = []
 

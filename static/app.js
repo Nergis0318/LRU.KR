@@ -124,23 +124,32 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
+        const selectedType =
+            form.querySelector('input[name="shorten-type"]:checked')?.value ||
+            "default";
+
+        const turnstileToken = form.querySelector(
+            '[name="cf-turnstile-response"]',
+        )?.value;
+        if (!turnstileToken) {
+            showNotification("봇 확인이 완료되지 않았습니다. 잠시 후 다시 시도해주세요.");
+            return;
+        }
+
         submitButton.disabled = true;
         submitButton.textContent = "처리 중...";
         resultContainer.classList.add("hidden");
         resultContainer.classList.remove("flex");
 
-        const selectedType =
-            form.querySelector('input[name="shorten-type"]:checked')?.value ||
-            "default";
-        let endpoint = "/api/shorten";
-        if (selectedType === "emoji") endpoint = "/api/shorten/emoji";
-        else if (selectedType === "number") endpoint = "/api/shorten/number";
-
         try {
-            const response = await fetch(endpoint, {
+            const response = await fetch("/api/shorten/web", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ url: originalUrl }),
+                body: JSON.stringify({
+                    url: originalUrl,
+                    shorten_type: selectedType,
+                    "cf-turnstile-response": turnstileToken,
+                }),
             });
 
             if (response.ok) {
@@ -176,6 +185,8 @@ document.addEventListener("DOMContentLoaded", () => {
             console.error("Request error:", error);
             showNotification("네트워크 오류가 발생했습니다.");
         } finally {
+            // Turnstile tokens are single-use; reset the widget so retries get a fresh token.
+            window.turnstile?.reset();
             submitButton.disabled = false;
             submitButton.textContent = "단축하기 🚀";
         }

@@ -70,9 +70,10 @@ def anyio_backend():
 async def mcp_client():
     # The MCP session manager can only be started once, so keep the lifespan
     # (and the client) alive for the whole test session.
-    async with app.router.lifespan_context(app), AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://test"
-    ) as client:
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client,
+    ):
         yield client
 
 

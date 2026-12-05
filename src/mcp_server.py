@@ -1,6 +1,6 @@
 """MCP server exposing link shortening to AI agents at /mcp."""
 
-from fastapi import HTTPException, Response
+from fastapi import HTTPException, Request, Response
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
@@ -24,6 +24,8 @@ async def shorten_link(url: str, ctx: Context) -> str:
         raise ToolError(f"Invalid URL: {exc}") from exc
 
     request = ctx.request_context.request
+    if not isinstance(request, Request):
+        raise ToolError("No HTTP request context available")
     try:
         await rate_limit(request, Response())
     except HTTPException as exc:
