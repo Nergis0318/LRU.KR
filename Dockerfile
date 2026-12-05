@@ -6,7 +6,7 @@ COPY . .
 
 RUN apk update --no-cache && apk upgrade --no-cache && apk add --no-cache build-base rust cargo curl
 
-RUN uv sync --frozen --no-cache
+RUN uv sync --frozen --no-dev -n --compile-bytecode
 
 EXPOSE 2001
 
