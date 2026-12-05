@@ -1,6 +1,6 @@
 from prometheus_client import Counter, Gauge, Histogram
 
-# Request metrics
+# 요청 메트릭
 request_count = Counter(
     "lru_kr_requests_total",
     "Total number of requests",
@@ -13,7 +13,7 @@ request_duration = Histogram(
     ["method", "endpoint"],
 )
 
-# Cache metrics
+# 캐시 메트릭
 cache_hits = Counter(
     "lru_kr_cache_hits_total",
     "Total number of cache hits",
@@ -32,7 +32,7 @@ cache_size = Gauge(
     ["cache_type"],
 )
 
-# Key generation metrics
+# 키 생성 메트릭
 key_generation_attempts = Histogram(
     "lru_kr_key_generation_attempts",
     "Number of attempts to generate a unique key",
@@ -45,14 +45,14 @@ key_collisions = Counter(
     ["key_type"],
 )
 
-# Redis metrics
+# Redis 메트릭
 redis_operation_duration = Histogram(
     "lru_kr_redis_operation_duration_seconds",
     "Redis operation duration in seconds",
     ["operation"],
 )
 
-# QR code metrics
+# QR 코드 메트릭
 qr_generation_duration = Histogram(
     "lru_kr_qr_generation_duration_seconds",
     "QR code generation duration in seconds",

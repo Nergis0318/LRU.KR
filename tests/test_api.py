@@ -10,7 +10,7 @@ from main import app
 
 @pytest.fixture
 async def client():
-    """Create async test client"""
+    """비동기 테스트 클라이언트를 생성한다"""
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
     ) as ac:
@@ -18,7 +18,7 @@ async def client():
 
 
 def test_import_without_db_env():
-    """App module should import cleanly even when DB env var is unset"""
+    """DB 환경 변수가 없어도 앱 모듈이 문제없이 임포트되어야 한다"""
     env = {k: v for k, v in os.environ.items() if k != "DB"}
     proc = subprocess.run(
         [sys.executable, "-c", "import main; assert main.app is not None"],
@@ -32,7 +32,7 @@ def test_import_without_db_env():
 
 @pytest.mark.anyio
 async def test_root_endpoint(client):
-    """Test root endpoint returns HTML with expected security, SEO, and a11y markup"""
+    """루트 엔드포인트가 보안, SEO, 접근성 마크업을 갖춘 HTML을 반환하는지 테스트한다"""
     response = await client.get("/")
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
@@ -56,7 +56,7 @@ async def test_root_endpoint(client):
 
 @pytest.mark.anyio
 async def test_static_assets_and_docs_work(client):
-    """Static CSS/JS and Swagger docs remain functional"""
+    """정적 CSS/JS와 Swagger 문서가 계속 동작하는지 확인한다"""
     for path in ("/static/styles.css", "/static/app.js", "/docs"):
         resp = await client.get(path)
         assert resp.status_code == 200, f"{path} failed: {resp.status_code}"
@@ -64,7 +64,7 @@ async def test_static_assets_and_docs_work(client):
 
 @pytest.mark.anyio
 async def test_shorten_link(client):
-    """Test URL shortening"""
+    """URL 단축을 테스트한다"""
     response = await client.post("/api/shorten", json={"url": "https://example.com"})
     assert response.status_code == 200
     data = response.json()
@@ -74,7 +74,7 @@ async def test_shorten_link(client):
 
 @pytest.mark.anyio
 async def test_shorten_number_link(client):
-    """Test numeric URL shortening uses >=6 digits"""
+    """숫자 URL 단축이 6자리 이상을 사용하는지 테스트한다"""
     response = await client.post(
         "/api/shorten/number", json={"url": "https://example.com"}
     )
@@ -87,7 +87,7 @@ async def test_shorten_number_link(client):
 
 @pytest.mark.anyio
 async def test_shorten_emoji_link(client):
-    """Test emoji URL shortening avoids ZWJ sequences"""
+    """이모지 URL 단축이 ZWJ 시퀀스를 피하는지 테스트한다"""
     for _ in range(20):
         response = await client.post(
             "/api/shorten/emoji", json={"url": "https://example.com"}
@@ -100,7 +100,7 @@ async def test_shorten_emoji_link(client):
 
 @pytest.mark.anyio
 async def test_redirect(client):
-    """Test redirect functionality and Cache-Control"""
+    """리다이렉트 기능과 Cache-Control을 테스트한다"""
     response = await client.post("/api/shorten", json={"url": "https://example.com"})
     short_key = response.json()["short_link"].split("/")[-1]
 
@@ -112,7 +112,7 @@ async def test_redirect(client):
 
 @pytest.mark.anyio
 async def test_redirect_cache(client):
-    """Test that redirect uses cache on second request"""
+    """두 번째 요청에서 리다이렉트가 캐시를 사용하는지 테스트한다"""
     response = await client.post("/api/shorten", json={"url": "https://example.com"})
     short_key = response.json()["short_link"].split("/")[-1]
 
@@ -126,7 +126,7 @@ async def test_redirect_cache(client):
 
 @pytest.mark.anyio
 async def test_nonexistent_key_and_404_page(client, fake_redis):
-    """Missing keys and non-JSON keys return 404 (not 500) with clean 404 HTML"""
+    """없는 키와 JSON이 아닌 키는 깔끔한 404 HTML과 함께 404(500 아님)를 반환한다"""
     await fake_redis.setex("qr:probe", 60, b"pngbytes")
 
     for path in ("/nonexistent123456", "/ZYLL", "/1", "/qr:probe"):
@@ -139,7 +139,7 @@ async def test_nonexistent_key_and_404_page(client, fake_redis):
 
 @pytest.mark.anyio
 async def test_redirect_does_not_mask_db_errors(client, monkeypatch):
-    """Redis connection errors must not be swallowed as 404"""
+    """Redis 연결 오류가 404로 삼켜져서는 안 된다"""
     import main
     import src.function
 
@@ -165,7 +165,7 @@ async def test_redirect_does_not_mask_db_errors(client, monkeypatch):
 async def test_qr_endpoint_html_file_and_no_orphan_on_error(
     client, fake_redis, monkeypatch
 ):
-    """POST /api/shorten/qr returns HTML or PNG and leaves no orphan keys on failure"""
+    """POST /api/shorten/qr은 HTML 또는 PNG를 반환하고, 실패 시 고아 키를 남기지 않는다"""
     resp_html = await client.post(
         "/api/shorten/qr", json={"data": "https://example.com"}
     )
@@ -173,14 +173,14 @@ async def test_qr_endpoint_html_file_and_no_orphan_on_error(
     assert "text/html" in resp_html.headers["content-type"]
     assert 'src="data:image/png;base64,' in resp_html.text
 
-    # Created key in Redis actually redirects
+    # Redis에 생성된 키가 실제로 리다이렉트되는지 확인
     assert len(fake_redis._json_store) == 1
     created_key = next(iter(fake_redis._json_store))
     redir = await client.get(f"/{created_key}", follow_redirects=False)
     assert redir.status_code == 307
     assert redir.headers["location"] == "https://example.com"
 
-    # file=true returns PNG
+    # file=true면 PNG를 반환한다
     resp_file = await client.post(
         "/api/shorten/qr?file=true", json={"data": "https://example.com"}
     )
@@ -188,7 +188,7 @@ async def test_qr_endpoint_html_file_and_no_orphan_on_error(
     assert resp_file.headers["content-type"] == "image/png"
     assert resp_file.content.startswith(b"\x89PNG")
 
-    # Nullable optional fields work
+    # null 허용 선택 필드가 동작한다
     resp_nulls = await client.post(
         "/api/shorten/qr?file=true",
         json={
@@ -203,7 +203,7 @@ async def test_qr_endpoint_html_file_and_no_orphan_on_error(
     assert resp_nulls.status_code == 200
     assert resp_nulls.content.startswith(b"\x89PNG")
 
-    # Failure during QR generation must not leave an orphan key in Redis
+    # QR 생성 중 실패해도 Redis에 고아 키가 남지 않아야 한다
     import main
 
     def _boom(*args, **kwargs):
@@ -220,7 +220,7 @@ async def test_qr_endpoint_html_file_and_no_orphan_on_error(
 
 @pytest.mark.anyio
 async def test_cors_does_not_reflect_arbitrary_origin(client):
-    """CORS must not reflect arbitrary origins with credentials enabled"""
+    """CORS는 자격 증명이 활성화된 상태에서 임의의 오리진을 반사해서는 안 된다"""
     bad = await client.options(
         "/api/shorten",
         headers={
@@ -263,7 +263,7 @@ async def test_cors_does_not_reflect_arbitrary_origin(client):
     ],
 )
 async def test_url_validation_rejects_unsafe_inputs(client, bad_url):
-    """Dangerous schemes, userinfo, local/private IPs, control chars, and oversized URLs are rejected"""
+    """위험한 스킴, userinfo, 로컬/사설 IP, 제어 문자, 초과 길이 URL은 거부된다"""
     r1 = await client.post("/api/shorten", json={"url": bad_url})
     assert r1.status_code == 422, f"/api/shorten accepted {bad_url!r}"
 
@@ -273,10 +273,10 @@ async def test_url_validation_rejects_unsafe_inputs(client, bad_url):
 
 @pytest.mark.anyio
 async def test_custom_key_auth_validation_and_conflict(client, monkeypatch):
-    """Custom key validates auth (fail-closed), reserved words, characters, and conflicts"""
+    """커스텀 키는 인증(실패 시 차단), 예약어, 문자, 충돌을 검증한다"""
     from src.variable import Config
 
-    # Fail-closed when API_KEY is unset
+    # API_KEY가 없으면 실패 시 차단(fail-closed)
     monkeypatch.setattr(Config, "API_KEY", None)
     r_unset = await client.post(
         "/api/shorten/custom",
@@ -328,7 +328,7 @@ async def test_custom_key_auth_validation_and_conflict(client, monkeypatch):
 
 @pytest.mark.anyio
 async def test_proxy_headers_prevent_http_downgrade(monkeypatch):
-    """Trusted proxy X-Forwarded-Proto: https preserves https:// on redirects and short links"""
+    """신뢰된 프록시의 X-Forwarded-Proto: https는 리다이렉트와 단축 링크에서 https://를 유지한다"""
     from src.variable import Config
 
     monkeypatch.setattr(Config, "API_KEY", "secret-key")
@@ -360,7 +360,7 @@ async def test_proxy_headers_prevent_http_downgrade(monkeypatch):
         assert slash_redir.status_code == 307
         assert slash_redir.headers["location"] == f"https://lru.kr/{key}"
 
-    # Untrusted public client cannot spoof X-Forwarded-Proto
+    # 신뢰되지 않은 공개 클라이언트는 X-Forwarded-Proto를 위조할 수 없다
     async with AsyncClient(
         transport=ASGITransport(app=app, client=("198.51.100.42", 1234)),
         base_url="http://lru.kr",
@@ -376,7 +376,7 @@ async def test_proxy_headers_prevent_http_downgrade(monkeypatch):
 
 @pytest.mark.anyio
 async def test_head_requests_static_headers_and_sitemap(client):
-    """HEAD requests succeed (no 405), no attachment disposition, sitemap.xml valid"""
+    """HEAD 요청이 성공하고(405 아님) attachment disposition이 없으며 sitemap.xml이 유효하다"""
     r_create = await client.post("/api/shorten", json={"url": "https://example.com"})
     key = r_create.json()["short_link"].split("/")[-1]
 
@@ -414,14 +414,14 @@ async def test_head_requests_static_headers_and_sitemap(client):
 
 @pytest.mark.anyio
 async def test_metrics_cardinality_and_access_control(client, monkeypatch):
-    """Metrics uses route template labels (never raw short keys) and blocks external unauth access"""
+    """메트릭은 라우트 템플릿 레이블(원시 단축 키 아님)을 사용하며 외부 비인증 접근을 차단한다"""
     from src.variable import Config
 
     monkeypatch.setattr(Config, "API_KEY", "secret-key")
     await client.get("/secretKeyProbe1", follow_redirects=False)
     await client.get("/secretKeyProbe2/extra", follow_redirects=False)
 
-    # Local/private client succeeds (e.g. Docker Prometheus)
+    # 로컬/사설 클라이언트는 성공한다 (예: Docker Prometheus)
     metrics_resp = await client.get("/metrics")
     assert metrics_resp.status_code == 200
     text = metrics_resp.text
@@ -431,7 +431,7 @@ async def test_metrics_cardinality_and_access_control(client, monkeypatch):
     assert 'endpoint="/{short_key}"' in text
     assert 'endpoint="unmatched"' in text
 
-    # External client via proxy X-Forwarded-For is blocked without token
+    # 프록시 X-Forwarded-For를 통한 외부 클라이언트는 토큰 없으면 차단된다
     async with AsyncClient(
         transport=ASGITransport(app=app, client=("127.0.0.1", 1234)),
         base_url="http://test",
@@ -453,7 +453,7 @@ async def test_metrics_cardinality_and_access_control(client, monkeypatch):
 
 @pytest.mark.anyio
 async def test_rate_limit_on_write_endpoints(client, monkeypatch):
-    """Write API enforces per-IP rate limit with X-RateLimit-* and Retry-After headers"""
+    """쓰기 API는 X-RateLimit-* 및 Retry-After 헤더와 함께 IP별 속도 제한을 적용한다"""
     from src.variable import Config
 
     monkeypatch.setattr(Config, "RATE_LIMIT_PER_MINUTE", 3)
@@ -475,7 +475,7 @@ async def test_rate_limit_on_write_endpoints(client, monkeypatch):
 
 @pytest.mark.anyio
 async def test_cache_set_updates_existing_key():
-    """AsyncLRUCache.set updates value when key already exists"""
+    """AsyncLRUCache.set은 키가 이미 있으면 값을 갱신한다"""
     from src.cache import AsyncLRUCache
 
     cache = AsyncLRUCache(maxsize=10)
@@ -486,7 +486,7 @@ async def test_cache_set_updates_existing_key():
 
 @pytest.mark.anyio
 async def test_web_shorten_is_fail_closed_and_honors_type(client, monkeypatch):
-    """Web endpoint rejects without a verified token and picks the requested key type"""
+    """웹 엔드포인트는 검증된 토큰이 없으면 거부하고 요청된 키 유형을 선택한다"""
     import main
     from src.variable import Config
 
@@ -525,7 +525,7 @@ async def test_web_shorten_is_fail_closed_and_honors_type(client, monkeypatch):
 
 @pytest.mark.anyio
 async def test_verify_turnstile_checks_action_and_hostname(monkeypatch):
-    """siteverify result must match success, action, and an allowed hostname"""
+    """siteverify 결과는 success, action, 허용된 호스트명과 모두 일치해야 한다"""
     from src import turnstile
     from src.variable import Config
 

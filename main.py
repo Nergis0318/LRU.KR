@@ -65,7 +65,7 @@ SITEMAP_XML = (
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # Mounted apps don't run their own lifespan, so start the MCP session manager here.
+    # 마운트된 앱은 자체 lifespan을 실행하지 않으므로, 여기서 MCP 세션 매니저를 시작한다.
     async with mcp.session_manager.run():
         yield
 
@@ -90,11 +90,11 @@ class CachedStaticFiles(StaticFiles):
 
 
 app.mount("/static", CachedStaticFiles(directory="static"), name="static")
-# Must be registered before /{short_key} so "mcp" isn't treated as a short key.
-# Mount() only matches "/mcp/", so route "/mcp" directly. This call also creates
-# mcp.session_manager, which the lifespan above starts.
+# "mcp"가 단축 키로 처리되지 않도록 /{short_key}보다 먼저 등록해야 한다.
+# Mount()는 "/mcp/"에만 매칭되므로 "/mcp" 경로를 직접 라우팅한다. 이 호출은
+# 위 lifespan이 시작하는 mcp.session_manager도 함께 생성한다.
 mcp.streamable_http_app(
-    stateless_http=True,  # 4 hypercorn workers: no in-process session affinity
+    stateless_http=True,  # hypercorn 워커 4개: 프로세스 내 세션 고정 없음
     transport_security=TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
         allowed_hosts=Config.MCP_ALLOWED_HOSTS,
@@ -102,7 +102,7 @@ mcp.streamable_http_app(
 )
 app.router.routes.append(Route("/mcp", endpoint=mcp.session_manager.asgi_app))
 
-# Middleware runs in reverse registration order; ProxyHeadersMiddleware must be outermost.
+# 미들웨어는 등록의 역순으로 실행되므로 ProxyHeadersMiddleware가 가장 바깥이어야 한다.
 # noinspection PyTypeChecker
 app.add_middleware(
     CORSMiddleware,
@@ -166,7 +166,7 @@ def _is_internal_client(host: str | None) -> bool:
         return False
     if ip.is_loopback or ip.is_link_local:
         return True
-    # not ip.is_private: py3.14 marks TEST-NET/reserved ranges private; only trust real RFC1918/ULA
+    # ip.is_private는 쓰지 않는다: py3.14는 TEST-NET/예약 대역도 private으로 표시하므로 실제 RFC1918/ULA만 신뢰한다
     return any(
         ip.version == network.version and ip in network
         for network in _INTERNAL_NETWORKS
@@ -239,7 +239,7 @@ async def create_short_link(
 
 
 @app.get("/", response_class=HTMLResponse)
-@app.head("/", include_in_schema=False)  # HEAD works but stays out of /docs
+@app.head("/", include_in_schema=False)  # HEAD는 동작하지만 /docs에는 노출하지 않는다
 async def root(request: Request):
     resp = templates.TemplateResponse(
         request,
@@ -329,7 +329,7 @@ async def shorten_emoji_link(request: Request, body: Link):
     "/api/shorten/web",
     tags=["Shorten"],
     dependencies=[Depends(rate_limit)],
-    include_in_schema=False,  # frontend-only endpoint, not a public API
+    include_in_schema=False,  # 프론트엔드 전용 엔드포인트이며 공개 API가 아니다
 )
 async def shorten_web_link(request: Request, body: WebLink):
     client_host = request.client.host if request.client else None

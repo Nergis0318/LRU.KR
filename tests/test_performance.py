@@ -10,7 +10,7 @@ from main import app
 
 @pytest.fixture
 async def client(monkeypatch):
-    """Create async test client with rate limiting disabled for throughput tests"""
+    """처리량 테스트를 위해 속도 제한을 끈 비동기 테스트 클라이언트를 생성한다"""
     from src.variable import Config
 
     monkeypatch.setattr(Config, "RATE_LIMIT_PER_MINUTE", 0)
@@ -22,20 +22,20 @@ async def client(monkeypatch):
 
 @pytest.mark.anyio
 async def test_redirect_latency(client):
-    """Measure redirect latency"""
-    # Create a short link first
+    """리다이렉트 지연 시간을 측정한다"""
+    # 먼저 단축 링크를 생성한다
     response = await client.post("/api/shorten", json={"url": "https://example.com"})
     short_key = response.json()["short_link"].split("/")[-1]
 
-    # Warm up cache
+    # 캐시를 예열한다
     await client.get(f"/{short_key}", follow_redirects=False)
 
-    # Measure latency for cached redirects
+    # 캐시된 리다이렉트의 지연 시간을 측정한다
     latencies = []
     for _ in range(100):
         start = time.time()
         await client.get(f"/{short_key}", follow_redirects=False)
-        latencies.append((time.time() - start) * 1000)  # Convert to ms
+        latencies.append((time.time() - start) * 1000)  # 밀리초로 변환
 
     print("\nRedirect Latency (cached):")
     print(f"  Mean: {mean(latencies):.2f}ms")
@@ -49,7 +49,7 @@ async def test_redirect_latency(client):
 
 @pytest.mark.anyio
 async def test_shorten_throughput(client):
-    """Measure URL shortening throughput"""
+    """URL 단축 처리량을 측정한다"""
     num_requests = 50
     start = time.time()
 
@@ -70,7 +70,7 @@ async def test_shorten_throughput(client):
 
 @pytest.mark.anyio
 async def test_key_generation_performance(client):
-    """Measure key generation performance"""
+    """키 생성 성능을 측정한다"""
     num_requests = 100
     latencies = []
 
@@ -88,8 +88,8 @@ async def test_key_generation_performance(client):
 
 @pytest.mark.anyio
 async def test_cache_hit_rate(client):
-    """Measure cache hit rate"""
-    # Create multiple short links
+    """캐시 적중률을 측정한다"""
+    # 여러 단축 링크를 생성한다
     keys = []
     for i in range(10):
         response = await client.post(
@@ -97,16 +97,16 @@ async def test_cache_hit_rate(client):
         )
         keys.append(response.json()["short_link"].split("/")[-1])
 
-    # Access each key multiple times
+    # 각 키에 여러 번 접근한다
     for _ in range(10):
         for key in keys:
             await client.get(f"/{key}", follow_redirects=False)
 
-    # Get metrics
+    # 메트릭을 가져온다
     response = await client.get("/metrics")
     metrics = response.text
 
-    # Parse cache metrics
+    # 캐시 메트릭을 파싱한다
     cache_hits = 0
     cache_misses = 0
     for line in metrics.split("\n"):

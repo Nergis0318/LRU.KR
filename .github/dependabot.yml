@@ -1,6 +1,6 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
+# Dependabot 버전 업데이트를 시작하려면 업데이트할 패키지 생태계와
+# 패키지 매니페스트 위치를 지정해야 합니다.
+# 모든 구성 옵션은 다음 문서를 참고하세요:
 # https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
 
 version: 2

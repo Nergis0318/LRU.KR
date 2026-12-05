@@ -1,4 +1,4 @@
-"""MCP server exposing link shortening to AI agents at /mcp."""
+"""/mcp에서 AI 에이전트에게 링크 단축을 제공하는 MCP 서버."""
 
 from fastapi import HTTPException, Request, Response
 from mcp.server.mcpserver import Context, MCPServer
@@ -14,8 +14,8 @@ mcp = MCPServer(
 
 @mcp.tool()
 async def shorten_link(url: str, ctx: Context) -> str:
-    """Shorten a URL to an lru.kr short link and return it."""
-    # Imported here because main imports this module while defining the app.
+    """URL을 lru.kr 단축 링크로 줄여서 반환한다."""
+    # 앱 정의 중에 main이 이 모듈을 임포트하므로 여기서 임포트한다.
     from main import create_short_link, generate_key, get_base_url, rate_limit
 
     try:

@@ -185,7 +185,7 @@ document.addEventListener("DOMContentLoaded", () => {
             console.error("Request error:", error);
             showNotification("네트워크 오류가 발생했습니다.");
         } finally {
-            // Turnstile tokens are single-use; reset the widget so retries get a fresh token.
+            // Turnstile 토큰은 일회용이므로 위젯을 초기화해 재시도 시 새 토큰을 받게 한다.
             window.turnstile?.reset();
             submitButton.disabled = false;
             submitButton.textContent = "단축하기 🚀";

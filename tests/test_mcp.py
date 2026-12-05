@@ -68,8 +68,8 @@ def anyio_backend():
 
 @pytest.fixture(scope="session")
 async def mcp_client():
-    # The MCP session manager can only be started once, so keep the lifespan
-    # (and the client) alive for the whole test session.
+    # MCP 세션 매니저는 한 번만 시작할 수 있으므로 테스트 세션 전체 동안
+    # lifespan(과 클라이언트)을 살려 둔다.
     async with (
         app.router.lifespan_context(app),
         AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client,
