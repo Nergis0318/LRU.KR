@@ -24,7 +24,7 @@ async def verify_turnstile(
         if response.status_code != 200:
             return False
         result = response.json()
-    except (httpx.HTTPError, ValueError):
+    except httpx.HTTPError, ValueError:
         return False
 
     return (
