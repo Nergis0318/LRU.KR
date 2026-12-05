@@ -238,7 +238,8 @@ async def create_short_link(
     return {"short_link": base_url + key}
 
 
-@app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
+@app.get("/", response_class=HTMLResponse)
+@app.head("/", include_in_schema=False)  # HEAD works but stays out of /docs
 async def root(request: Request):
     resp = templates.TemplateResponse(
         request,
@@ -252,7 +253,8 @@ async def root(request: Request):
     return _head_or_response(request, resp)
 
 
-@app.api_route("/favicon.ico", methods=["GET", "HEAD"])
+@app.get("/favicon.ico")
+@app.head("/favicon.ico", include_in_schema=False)
 async def favicon():
     return FileResponse(
         "static/favicon.ico",
@@ -261,7 +263,8 @@ async def favicon():
     )
 
 
-@app.api_route("/robots.txt", methods=["GET", "HEAD"])
+@app.get("/robots.txt")
+@app.head("/robots.txt", include_in_schema=False)
 async def robots():
     return FileResponse(
         "static/robots.txt",
@@ -270,7 +273,8 @@ async def robots():
     )
 
 
-@app.api_route("/sitemap.xml", methods=["GET", "HEAD"])
+@app.get("/sitemap.xml")
+@app.head("/sitemap.xml", include_in_schema=False)
 async def sitemap(request: Request):
     resp = Response(
         content=SITEMAP_XML,
@@ -321,7 +325,12 @@ async def shorten_emoji_link(request: Request, body: Link):
     return await create_short_link(generate_emoji_key, body.url, get_base_url(request))
 
 
-@app.post("/api/shorten/web", tags=["Shorten"], dependencies=[Depends(rate_limit)])
+@app.post(
+    "/api/shorten/web",
+    tags=["Shorten"],
+    dependencies=[Depends(rate_limit)],
+    include_in_schema=False,  # frontend-only endpoint, not a public API
+)
 async def shorten_web_link(request: Request, body: WebLink):
     client_host = request.client.host if request.client else None
     if not await verify_turnstile(body.turnstile_token, client_host, "shorten"):
@@ -415,7 +424,8 @@ async def generate_qr_code(
     )
 
 
-@app.api_route("/{short_key}", methods=["GET", "HEAD"], tags=["Redirect"])
+@app.get("/{short_key}", tags=["Redirect"])
+@app.head("/{short_key}", include_in_schema=False)
 async def redirect_to_original(request: Request, short_key: str):
     from src.metrics import cache_hits, cache_misses
 
