@@ -86,41 +86,4 @@ async def test_key_generation_performance(client):
     print(f"  P99: {sorted(latencies)[98]:.2f}ms")
 
 
-@pytest.mark.anyio
-async def test_cache_hit_rate(client):
-    """캐시 적중률을 측정한다"""
-    # 여러 단축 링크를 생성한다
-    keys = []
-    for i in range(10):
-        response = await client.post(
-            "/api/shorten", json={"url": f"https://example.com/{i}"}
-        )
-        keys.append(response.json()["short_link"].split("/")[-1])
 
-    # 각 키에 여러 번 접근한다
-    for _ in range(10):
-        for key in keys:
-            await client.get(f"/{key}", follow_redirects=False)
-
-    # 메트릭을 가져온다
-    response = await client.get("/metrics")
-    metrics = response.text
-
-    # 캐시 메트릭을 파싱한다
-    cache_hits = 0
-    cache_misses = 0
-    for line in metrics.split("\n"):
-        if 'lru_kr_cache_hits_total{cache_type="url"}' in line:
-            cache_hits = float(line.split()[-1])
-        elif 'lru_kr_cache_misses_total{cache_type="url"}' in line:
-            cache_misses = float(line.split()[-1])
-
-    total = cache_hits + cache_misses
-    hit_rate = (cache_hits / total * 100) if total > 0 else 0
-
-    print("\nCache Performance:")
-    print(f"  Cache Hits: {int(cache_hits)}")
-    print(f"  Cache Misses: {int(cache_misses)}")
-    print(f"  Hit Rate: {hit_rate:.2f}%")
-
-    assert hit_rate > 50, "Cache hit rate should be above 50%"

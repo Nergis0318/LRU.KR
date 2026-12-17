@@ -415,45 +415,6 @@ async def test_head_requests_static_headers_and_sitemap(client):
 
 
 @pytest.mark.anyio
-async def test_metrics_cardinality_and_access_control(client, monkeypatch):
-    """메트릭은 라우트 템플릿 레이블(원시 단축 키 아님)을 사용하며 외부 비인증 접근을 차단한다"""
-    from src.variable import Config
-
-    monkeypatch.setattr(Config, "API_KEY", "secret-key")
-    await client.get("/secretKeyProbe1", follow_redirects=False)
-    await client.get("/secretKeyProbe2/extra", follow_redirects=False)
-
-    # 로컬/사설 클라이언트는 성공한다 (예: Docker Prometheus)
-    metrics_resp = await client.get("/metrics")
-    assert metrics_resp.status_code == 200
-    text = metrics_resp.text
-    assert "lru_kr_requests_total" in text
-    assert "/secretKeyProbe1" not in text
-    assert "/secretKeyProbe2" not in text
-    assert 'endpoint="/{short_key}"' in text
-    assert 'endpoint="unmatched"' in text
-
-    # 프록시 X-Forwarded-For를 통한 외부 클라이언트는 토큰 없으면 차단된다
-    async with AsyncClient(
-        transport=ASGITransport(app=app, client=("127.0.0.1", 1234)),
-        base_url="http://test",
-    ) as proxied_client:
-        blocked = await proxied_client.get(
-            "/metrics", headers={"X-Forwarded-For": "203.0.113.55"}
-        )
-        assert blocked.status_code == 403
-
-        allowed = await proxied_client.get(
-            "/metrics",
-            headers={
-                "X-Forwarded-For": "203.0.113.55",
-                "X-API-KEY": "secret-key",
-            },
-        )
-        assert allowed.status_code == 200
-
-
-@pytest.mark.anyio
 async def test_rate_limit_on_write_endpoints(client, monkeypatch):
     """쓰기 API는 X-RateLimit-* 및 Retry-After 헤더와 함께 IP별 속도 제한을 적용한다"""
     from src.variable import Config

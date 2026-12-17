@@ -1,7 +1,6 @@
 import asyncio
 import base64
 import hmac
-import ipaddress
 import time
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
@@ -28,7 +27,6 @@ from src import (
     CustomLink,
     Link,
     LinkQRCODE,
-    MetricsMiddleware,
     WebLink,
     generate_emoji_key,
     generate_key,
@@ -112,7 +110,6 @@ app.add_middleware(
     allow_headers=["Content-Type", "X-API-KEY"],
 )
 app.add_middleware(GZipMiddleware)
-app.add_middleware(MetricsMiddleware)
 app.add_middleware(
     ProxyHeadersMiddleware,
     trusted_hosts=Config.FORWARDED_ALLOW_IPS,
@@ -142,45 +139,6 @@ def get_base_url(request: Request) -> str:
     ):
         return "https://" + base[len("http://") :]
     return base
-
-
-_INTERNAL_NETWORKS = [
-    ipaddress.ip_network(n)
-    for n in (
-        "10.0.0.0/8",
-        "172.16.0.0/12",
-        "192.168.0.0/16",
-        "fc00::/7",
-    )
-]
-
-
-def _is_internal_client(host: str | None) -> bool:
-    if not host:
-        return False
-    if host == "testclient":
-        return True
-    try:
-        ip = ipaddress.ip_address(host)
-    except ValueError:
-        return False
-    if ip.is_loopback or ip.is_link_local:
-        return True
-    # ip.is_private는 쓰지 않는다: py3.14는 TEST-NET/예약 대역도 private으로 표시하므로 실제 RFC1918/ULA만 신뢰한다
-    return any(
-        ip.version == network.version and ip in network
-        for network in _INTERNAL_NETWORKS
-    )
-
-
-def _extract_auth_token(request: Request) -> str | None:
-    api_key = request.headers.get("x-api-key")
-    if api_key:
-        return api_key
-    auth = request.headers.get("authorization")
-    if auth and auth.lower().startswith("bearer "):
-        return auth[7:].strip()
-    return None
 
 
 async def get_api_key(api_key: str = Depends(api_key_header)):
@@ -286,32 +244,6 @@ async def sitemap(request: Request):
     return _head_or_response(request, resp)
 
 
-@app.get("/metrics")
-async def metrics(request: Request):
-    from prometheus_client import REGISTRY, generate_latest
-
-    presented = _extract_auth_token(request)
-    if Config.METRICS_TOKEN:
-        if not presented or not hmac.compare_digest(presented, Config.METRICS_TOKEN):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden"
-            )
-    elif not (
-        (
-            presented
-            and Config.API_KEY
-            and hmac.compare_digest(presented, Config.API_KEY)
-        )
-        or _is_internal_client(request.client.host if request.client else None)
-    ):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
-
-    return Response(
-        generate_latest(REGISTRY),
-        media_type="text/plain; version=0.0.4; charset=utf-8",
-    )
-
-
 @app.post("/api/shorten", tags=["Shorten"], dependencies=[Depends(rate_limit)])
 async def shorten_link(request: Request, body: Link):
     return await create_short_link(generate_key, body.url, get_base_url(request))
@@ -372,8 +304,6 @@ async def shorten_custom_link(
 async def generate_qr_code(
     request: Request, body: LinkQRCODE, file: bool | None = None
 ):
-    from src.metrics import cache_hits, cache_misses, qr_generation_duration
-
     base_url = get_base_url(request)
     qr_cache_key = (
         f"qr:{base_url}:{body.data}:{body.version}:{body.error_correction}:"
@@ -384,18 +314,14 @@ async def generate_qr_code(
     cached_qr = await db.get(qr_cache_key)
 
     if cached_qr:
-        cache_hits.labels(cache_type="qr").inc()
         if file:
             return Response(content=cached_qr, media_type="image/png")
         return HTMLResponse(
             content=f'<img src="data:image/png;base64,{base64.b64encode(cached_qr).decode()}" />'
         )
 
-    cache_misses.labels(cache_type="qr").inc()
-
     key = await anext(generate_key())
 
-    start_time = time.perf_counter()
     try:
         img_bytes = await asyncio.to_thread(
             generate_qr_code_image,
@@ -411,7 +337,6 @@ async def generate_qr_code(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Data too large for the specified QR version",
         ) from exc
-    qr_generation_duration.observe(time.perf_counter() - start_time)
 
     url_hash = base64.b85encode(body.data.encode()).hex()
     await db.json().set(key, root_path, {"url": url_hash})
@@ -429,19 +354,14 @@ async def generate_qr_code(
 @app.get("/{short_key}", tags=["Redirect"])
 @app.head("/{short_key}", include_in_schema=False)
 async def redirect_to_original(request: Request, short_key: str):
-    from src.metrics import cache_hits, cache_misses
-
     if not short_key or short_key.startswith("qr:"):
         return _head_or_response(request, HTTP_404(request))
 
     cached_url = await url_cache.get(short_key)
     if cached_url:
-        cache_hits.labels(cache_type="url").inc()
         return RedirectResponse(
             cached_url, headers={"Cache-Control": "public, max-age=300"}
         )
-
-    cache_misses.labels(cache_type="url").inc()
 
     db = await get_redis()
     try:

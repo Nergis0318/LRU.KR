@@ -21,7 +21,6 @@ def _split_csv(value: str | None, default: str) -> list[str]:
 class Config:
     DB = os.environ.get("DB")
     API_KEY = os.environ.get("API_KEY")
-    METRICS_TOKEN = os.environ.get("METRICS_TOKEN")
     CORS_ORIGINS = _split_csv(os.environ.get("CORS_ORIGINS"), "https://lru.kr")
     FORWARDED_ALLOW_IPS = _split_csv(
         os.environ.get("FORWARDED_ALLOW_IPS"),

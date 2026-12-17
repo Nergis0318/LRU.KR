@@ -59,11 +59,6 @@ class LRUKRUser(HttpUser):
             short_key = short_link.split("/")[-1]
             self.short_keys.append(short_key)
 
-    @task(1)
-    def view_metrics(self):
-        """메트릭 엔드포인트를 확인한다 (모니터링 시뮬레이션)"""
-        self.client.get("/metrics")
-
 
 class RedirectHeavyUser(HttpUser):
     """읽기 위주 트래픽 패턴을 시뮬레이션한다 (95% 리다이렉트)"""
