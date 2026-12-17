@@ -219,27 +219,19 @@ async def test_qr_endpoint_html_file_and_no_orphan_on_error(
 
 
 @pytest.mark.anyio
-async def test_cors_does_not_reflect_arbitrary_origin(client):
-    """CORS는 자격 증명이 활성화된 상태에서 임의의 오리진을 반사해서는 안 된다"""
-    bad = await client.options(
+async def test_cors_allows_external_origin_without_credentials(client):
+    """외부 오리진 프리플라이트를 허용하되 자격 증명은 허용하지 않는다"""
+    resp = await client.options(
         "/api/shorten",
         headers={
-            "Origin": "https://evil.example",
+            "Origin": "https://other.example",
             "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
         },
     )
-    assert bad.headers.get("access-control-allow-origin") != "https://evil.example"
-    assert bad.headers.get("access-control-allow-credentials") != "true"
-
-    good = await client.options(
-        "/api/shorten",
-        headers={
-            "Origin": "https://lru.kr",
-            "Access-Control-Request-Method": "POST",
-        },
-    )
-    assert good.headers.get("access-control-allow-origin") == "https://lru.kr"
-    assert good.headers.get("access-control-allow-credentials") != "true"
+    assert resp.status_code == 200
+    assert resp.headers.get("access-control-allow-origin") == "*"
+    assert resp.headers.get("access-control-allow-credentials") != "true"
 
 
 @pytest.mark.anyio
