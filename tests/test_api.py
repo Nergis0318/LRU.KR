@@ -383,6 +383,7 @@ async def test_head_requests_static_headers_and_sitemap(client):
     for path, expected_status in (
         ("/", 200),
         ("/favicon.ico", 200),
+        (f"/{key}/favicon.ico", 200),
         ("/robots.txt", 200),
         ("/sitemap.xml", 200),
         (f"/{key}", 307),
@@ -401,10 +402,11 @@ async def test_head_requests_static_headers_and_sitemap(client):
     assert "Sitemap:" in robots.text
     assert "Cache-Control" in robots.headers
 
-    favicon = await client.get("/favicon.ico")
-    assert favicon.status_code == 200
-    assert "attachment" not in favicon.headers.get("content-disposition", "")
-    assert "Cache-Control" in favicon.headers
+    for favicon_path in ("/favicon.ico", f"/{key}/favicon.ico"):
+        favicon = await client.get(favicon_path)
+        assert favicon.status_code == 200
+        assert "attachment" not in favicon.headers.get("content-disposition", "")
+        assert "Cache-Control" in favicon.headers
 
     sitemap = await client.get("/sitemap.xml")
     assert sitemap.status_code == 200

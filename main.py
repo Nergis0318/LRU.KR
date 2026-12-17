@@ -255,6 +255,8 @@ async def root(request: Request):
 
 @app.get("/favicon.ico")
 @app.head("/favicon.ico", include_in_schema=False)
+@app.get("/{short_key}/favicon.ico", include_in_schema=False)
+@app.head("/{short_key}/favicon.ico", include_in_schema=False)
 async def favicon():
     return FileResponse(
         "static/favicon.ico",
